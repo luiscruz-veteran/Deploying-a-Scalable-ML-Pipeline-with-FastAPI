@@ -4,6 +4,10 @@ import pytest
 from sklearn.ensemble import RandomForestClassifier
 from ml.data import process_data
 from ml.model import compute_model_metrics, inference, train_model
+from fastapi.testclient import TestClient
+from main import app
+
+client = TestClient(app)
 
 
 @pytest.fixture
@@ -74,3 +78,58 @@ def test_compute_model_metrics():
     assert precision == pytest.approx(1.0)
     assert recall == pytest.approx(0.5)
     assert fbeta == pytest.approx(2 / 3)
+
+
+def test_get_root():
+    """Tests that the root GET endpoint returns 200 and a welcome message."""
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.json() == {
+        "greeting": "Welcome to the Census Salary Prediction API!"
+    }
+
+
+def test_post_predict_under_50k():
+    """Tests POST inference for a profile predicted to earn <=50K."""
+    payload = {
+        "age": 25,
+        "workclass": "Private",
+        "fnlgt": 226802,
+        "education": "11th",
+        "education-num": 7,
+        "marital-status": "Never-married",
+        "occupation": "Machine-op-inspct",
+        "relationship": "Own-child",
+        "race": "Black",
+        "sex": "Male",
+        "capital-gain": 0,
+        "capital-loss": 0,
+        "hours-per-week": 40,
+        "native-country": "United-States",
+    }
+    response = client.post("/data/", json=payload)
+    assert response.status_code == 200
+    assert response.json() == {"result": "<=50K"}
+
+
+def test_post_predict_over_50k():
+    """Tests POST inference for a profile predicted to earn >50K."""
+    payload = {
+        "age": 52,
+        "workclass": "Self-emp-not-inc",
+        "fnlgt": 209642,
+        "education": "HS-grad",
+        "education-num": 9,
+        "marital-status": "Married-civ-spouse",
+        "occupation": "Exec-managerial",
+        "relationship": "Husband",
+        "race": "White",
+        "sex": "Male",
+        "capital-gain": 15024,
+        "capital-loss": 0,
+        "hours-per-week": 45,
+        "native-country": "United-States",
+    }
+    response = client.post("/data/", json=payload)
+    assert response.status_code == 200
+    assert response.json() == {"result": ">50K"}
